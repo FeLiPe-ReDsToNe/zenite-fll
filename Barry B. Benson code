@@ -220,7 +220,7 @@ def mover(distancia_graus, velocidade_base, usar_sensores_parada=False):
         return
 
     # Perfil de aceleração e desaceleração
-    ACELERACAO = 1200.0  # Graus/s²
+    ACELERACAO = 1600.0  # Graus/s²
 
     velocidade_minima = min(
         120.0,
@@ -375,12 +375,11 @@ def mover(distancia_graus, velocidade_base, usar_sensores_parada=False):
                     "Forçando parada."
                 )
                 break
-        wait(10)
+        wait(3)
 
     motor_esq.hold()
     motor_dir.hold()
 
-    wait(10)
 
     final_esq = motor_esq.angle() * sentido
     final_dir = motor_dir.angle() * sentido
@@ -408,8 +407,8 @@ def girar(graus, velocidade_maxima):
         motor_dir.brake()
         return False
 
-    tolerancia = 1.0
-    velocidade_tolerancia = 20
+    tolerancia = 0.8
+    velocidade_tolerancia = 40
     amostras_estaveis = 0
     derivada_filtrada = 0.0
     alpha = 0.35
@@ -427,7 +426,7 @@ def girar(graus, velocidade_maxima):
         max(10, velocidade_maxima * 0.04)
     )
     tempo_limite = limitar(
-        3000 + abs(erro_inicial) * 20 *
+        3500 + abs(erro_inicial) * 20 *
         (900 / max(velocidade_maxima, 150)),
         3000,
         15000
@@ -514,11 +513,10 @@ def girar(graus, velocidade_maxima):
         motor_esq.run(-controle)
         motor_dir.run(controle)
 
-        wait(10)
+        wait(1)
 
     motor_esq.brake()
     motor_dir.brake()
-    wait(50)
     erro_final = erro_angular(
         target_heading,
         hub.imu.heading()
@@ -671,20 +669,20 @@ async def R1_async():
     mover(-442, 900)
     girar(18, 900)
     mover(-1367, 900)
-    esperar(6000)
+    esperar(3000)
     inicial()
-    auxE(300, 900)
-    mover(850, 900)
-    auxE(-500, 900)
-    await multitask(moverlixo_async(-1000, 800), auxE_async(-700, 900))
+    auxE(250, 900)
+    mover(849, 900)
+    await multitask(moverlixo_async(-200, 800), auxE_async(-900, 400))
     mover(-942, 1000)
+
 def R1():
     run_task(R1_async())
 
 def R2():
     hub.light.on(Color.BLUE)
     inicial()
-    auxE(40, 900)
+    auxE(86, 900)
     mover(1820, 900)
     auxE(-90, 900)
     girar(13, 900)
@@ -692,16 +690,17 @@ def R2():
     mover(100, 900)
     mover(-20, 900)
     auxE(-200, 900)
+    girar(4, 900)
     mover(-2000, 1000)
 
 
 def R3():
     hub.light.on(Color.MAGENTA)
     inicial()
-    mover(1367, 900)
+    mover(1356, 900)
     girar(-55, 900)
     mover(100,930)
-    girar(-58, 900)
+    girar(-63, 900)
     girar(-51, 900)
     mover(-70, 900)
     girar(0, 900)
@@ -709,11 +708,11 @@ def R3():
     girar(-90, 900)
     mover(-137, 900)
     mover(1000, 900)
-    girar(-58, 900)
-    girar(-102, 800)
+    girar(-56, 900)
+    girar(-101, 800)
     mover(567, 900)
-    auxE(-700, 900)
-    mover(160, 900)
+    auxE(-400, 900)
+    mover(180, 800)
     auxE(400, 900)
     mover(-400, 1000)
 
@@ -724,26 +723,27 @@ def R4():
     girar(38.5, 900)
     mover(350, 900)
     auxD(260, 900)
-    auxD(-130, 900)
+    auxD(-90, 900)
     girar(0, 900)
     mover(-400, 900)
     mover(300, 900)
-    auxD(-100, 900)
+    auxD(-200, 900)
     mover(-100, 900)
     girar(-90, 900)
     mover(220, 900)
-    girar(-15, 900)
+    girar(-16, 900)
     mover(130, 900)
-    girar(6, 900)
+    girar(4, 900)
     mover(-130, 900)
+    mover(10, 900)
     girar(-15, 800)
     mover(-50, 900)
     auxD(-300, 900)
     girar_pivo(-240, 900, roda="esq")
-    mover(-380, 900)
-    girar(-125, 900)
-    mover(-342, 100)
-    mover(240, 900)
+    mover(-375, 900)
+    girar(45, 900)
+    mover(322, 100)
+    mover(-180, 900)
     girar(135, 900)
     mover(2000, 1000)
 
@@ -755,21 +755,21 @@ def R5():
     mover(737, 900)
     girar(2, 300)
     mover(320, 200)
-    mover(-156, 750)
+    mover(-176, 750)
     girar (-90, 900)
-    mover(310, 900)
+    mover(350, 900)
     girar(-140, 900)
-    mover(123, 800)
+    mover(83, 800)
     auxE(-300, 800)
     mover(1800, 1000)
 
-def R6():
+def R7():
     hub.light.on(Color.RED)
     inicial()
-    mover(550, 900)
+    mover(630, 900)
     auxE(260, 900)
     auxE(-160, 200)
-    mover(-530, 900)
+    mover(-560, 900)
     esperar(100)
     mover(550, 900)
     mover(-30, 900)
@@ -787,12 +787,29 @@ def R6():
     mover(150, 900)
     mover(-125, 900)
 
+async def R6_async():
+    hub.light.on(Color.BLUE)
+    inicial()
+    auxD(320, 900)
+    mover(150, 900)
+    girar(2, 900)
+    auxD(-120, 700)
+    mover(-380, 900)
+    auxD(60, 900)
+    girar(-6, 900)
+    auxD(90, 900)
+    mover(-100, 900)
+    auxD(-4050, 900)
+def R6():
+    run_task(R6_async())
+
 async def teste_precisãoa():
     inicial()
-    auxE(300, 900)
+    auxE(250, 900)
     mover(849, 900)
-    await multitask(moverlixo_async(-200, 800), auxE_async(-900, 900))
+    await multitask(moverlixo_async(-200, 500), auxE_async(-900, 400))
     mover(-942, 1000)
+
 def teste_precisão():
     run_task(teste_precisãoa())
 
@@ -803,7 +820,8 @@ OPCOES_MENU = (
     ("R4", R4),
     ("R5", R5),
     ("R6", R6),
-    ("R7", teste_precisão)
+    ("R7", R7),
+    ("R8", teste_precisão),
 )
 
 
@@ -824,7 +842,7 @@ def menu():
         if round_iniciado and not round_esgotado:
             avisar_tempo_round()
             if cronometro_round.time() >= TEMPO_ROUND_MS:
-                marcar_round_esgotado()
+                print('aura')
 
         if round_esgotado and not aviso_tempo_esgotado:
             hub.speaker.beep(300, 300)
@@ -881,5 +899,9 @@ def menu():
                 mostrar_opcao(indice)
 
         wait(30)
+
+def teste():
+    girar(90, 1000)
+    girar(0, 1000)
 
 menu()
