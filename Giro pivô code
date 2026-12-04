@@ -1,0 +1,58 @@
+def girar_pivo(graus, velocidade_maxima, roda="dir"):
+    # roda = a roda que se MOVE ("dir" ou "esq"). A outra fica travada como eixo do giro.
+    atualizar_target_heading(graus)
+
+    if roda == "dir":
+        motor_movel = motor_dir
+        motor_parado = motor_esq
+        sentido = 1
+    else:
+        motor_movel = motor_esq
+        motor_parado = motor_dir
+        sentido = -1
+
+    # Trava a roda que serve de pivô
+    motor_parado.hold()
+
+    angulo_inicial = hub.imu.heading()
+    erro_anterior = erro_angular(target_heading, angulo_inicial)
+
+    cronometro = StopWatch()
+
+    while True:
+        verificar_voltar_menu()
+
+        angulo_atual = hub.imu.heading()
+        erro = erro_angular(target_heading, angulo_atual)
+
+        if abs(erro) < 1.0 and abs(motor_movel.speed()) < 20:
+            break
+
+        tempo = cronometro.time()
+        cronometro.reset()
+
+        dt = max(0.01, min(0.1, tempo / 1000))
+
+        derivada = erro_angular(erro_anterior, erro) / dt
+        erro_anterior = erro
+
+        sinal_controle = (erro * KP_TURN) + (derivada * KD_TURN)
+
+        # Limite máximo de velocidade
+        sinal_controle = max(
+            -velocidade_maxima,
+            min(velocidade_maxima, sinal_controle)
+        )
+
+        # Velocidade mínima longe do alvo
+        if abs(sinal_controle) < 22 and abs(erro) >= 2.0:
+            sinal_controle = 22 if erro > 0 else -22
+
+        motor_movel.run(sentido * sinal_controle)
+
+        wait(10)
+
+    motor_esq.brake()
+    motor_dir.brake()
+
+    print('Giro pivô concluído em {}°'.format(hub.imu.heading()))
