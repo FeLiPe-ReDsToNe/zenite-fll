@@ -2,48 +2,131 @@ def girar(graus, velocidade_maxima):
     global target_heading
     atualizar_target_heading(graus)
 
-    erro_anterior = 0.0
-    cronometro = StopWatch()
+    velocidade_maxima = abs(float(velocidade_maxima))
+    if velocidade_maxima <= 0:
+        motor_esq.brake()
+        motor_dir.brake()
+        return False
 
+    tolerancia = 1
+    velocidade_tolerancia = 40
+    amostras_estaveis = 0
+    derivada_filtrada = 0.0
+    alpha = 0.35
+
+    erro_inicial = erro_angular(
+        target_heading,
+        hub.imu.heading()
+    )
+    erro_anterior = erro_inicial
+    primeira_iteracao = True
+
+    velocidade_minima = min(
+        velocidade_maxima,
+        30,
+        max(10, velocidade_maxima * 0.04)
+    )
+    tempo_limite = limitar(
+        3500 + abs(erro_inicial) * 20 *
+        (900 / max(velocidade_maxima, 150)),
+        3000,
+        15000
+    )
+    cronometro = StopWatch()
+    cronometro_dt = StopWatch()
     while True:
         verificar_voltar_menu()
-
         angulo_atual = hub.imu.heading()
 
-        erro = (target_heading - angulo_atual + 180) % 360 - 180
+        erro = erro_angular(
+            target_heading,
+            angulo_atual
+        )
+        if abs(erro) <= tolerancia:
 
-        if abs(erro) < 0.5 and abs(motor_esq.speed()) < 17:
-            break
+            motor_esq.brake()
+            motor_dir.brake()
 
-        tempo = cronometro.time()
-        cronometro.reset()
+            velocidade_esq = abs(motor_esq.speed())
+            velocidade_dir = abs(motor_dir.speed())
 
-        if tempo > 0:
-            derivada = (erro - erro_anterior) / (tempo / 1000)
+            if (
+                velocidade_esq < velocidade_tolerancia
+                and velocidade_dir < velocidade_tolerancia
+            ):
+
+                amostras_estaveis += 1
+                if amostras_estaveis >= 3:
+                    break
+            else:
+                amostras_estaveis = 0
+            wait(10)
+            continue
         else:
-            derivada = 0
+            amostras_estaveis = 0
 
+        if cronometro.time() >= tempo_limite:
+            motor_esq.brake()
+            motor_dir.brake()
+
+            print("[GIRO] Tempo limite excedido.")
+
+            raise VoltarMenu
+
+        tempo_ms = cronometro_dt.time()
+        cronometro_dt.reset()
+        dt = max(0.01, tempo_ms / 1000.0)
+
+        if primeira_iteracao:
+            derivada_bruta = 0.0
+            primeira_iteracao = False
+        else:
+            diferenca_erro = erro_angular(
+                erro,
+                erro_anterior
+            )
+            derivada_bruta = diferenca_erro / dt
         erro_anterior = erro
+        derivada_filtrada = (
+            (1 - alpha) * derivada_filtrada
+            + alpha * derivada_bruta
+        )
+        controle = (
+            erro * KP_TURN
+            + derivada_filtrada * KD_TURN
+        )
+        controle = limitar(
+            controle,
+            -velocidade_maxima,
+            velocidade_maxima
+        )
 
-        sinal_controle = (erro * KP_TURN) + (derivada * KD_TURN)
+        if (
+            abs(erro) > 2.0
+            and controle * erro > 0
+            and abs(controle) < velocidade_minima
+        ):
+            controle = (
+                velocidade_minima
+                if erro > 0
+                else -velocidade_minima
+            )
+        motor_esq.run(-controle)
+        motor_dir.run(controle)
 
-        if sinal_controle > velocidade_maxima:
-            sinal_controle = velocidade_maxima
-        elif sinal_controle < -velocidade_maxima:
-            sinal_controle = -velocidade_maxima
+        wait(1)
 
-
-        if abs(sinal_controle) < 25 and abs(erro) >= 0.8:
-            sinal_controle = 25 if erro > 0 else -25
-
-        print(erro)
-
-        motor_esq.run(-sinal_controle)
-        motor_dir.run(sinal_controle)
-
-        wait(5)
-
-    motor_esq.stop()
-    motor_dir.stop()
-
-    print('[MUNDO FÍSICO]: Rotação concluída e estabilizada em {}°'.format(hub.imu.heading()))
+    motor_esq.brake()
+    motor_dir.brake()
+    erro_final = erro_angular(
+        target_heading,
+        hub.imu.heading()
+    )
+    print(
+        "[GIRO FINAL] Alvo: {} | Atual: {:.2f} | Erro: {:.2f}".format(
+            target_heading,
+            hub.imu.heading(),
+            erro_final
+        )
+    )
+    return abs(erro_final) <= 2.0
